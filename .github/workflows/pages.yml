@@ -1,0 +1,41 @@
+name: pages
+# Publishes this repo to GitHub Pages (https://tyrostir.github.io). The privacy policies show a contact email that
+# is not stored in the repo: %%CONTACT%% is filled from the repository variable NS_CONTACT_EMAIL at publish time.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fill in the contact address
+        env:
+          NS_CONTACT_EMAIL: ${{ vars.NS_CONTACT_EMAIL }}
+        run: |
+          mkdir -p _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' ./ _site/
+          if printf '%s' "$NS_CONTACT_EMAIL" | grep -Eq '^[^[:space:]@<>"&]+@[^[:space:]@<>"&]+\.[A-Za-z]{2,}$'; then
+            contact="<a href=\"mailto:$NS_CONTACT_EMAIL\">$NS_CONTACT_EMAIL</a>"
+          else
+            echo "::warning::NS_CONTACT_EMAIL is not set: the privacy pages have no contact address"
+            contact="the contact address on our Google Play listing"
+          fi
+          find _site -name '*.html' -exec sed -i "s|%%CONTACT%%|$contact|g" {} +
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
